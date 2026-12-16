@@ -74,7 +74,8 @@ class PhotonIndexConfigTest extends ESBaseTester {
 
             SimpleSearchRequest simple = new SimpleSearchRequest();
             simple.setQuery("berlin");
-            assertThat(custom.createSearchHandler(5, null).search(simple)).hasSize(1);
+            assertThat(custom.createSearchHandler(cli.getApiServerConfig(), properties, null).search(simple))
+                    .hasSize(1);
             StructuredSearchRequest structured = new StructuredSearchRequest();
             structured.setCity("Berlin");
             assertThat(custom.createStructuredSearchHandler(5).search(structured)).hasSize(1);
