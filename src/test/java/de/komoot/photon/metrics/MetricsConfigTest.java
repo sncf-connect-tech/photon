@@ -15,7 +15,7 @@ class MetricsConfigTest {
 
     @Test
     void testInit() {
-        assertThat(MetricsConfig.setupMetrics("prometheus", openSearchClient))
+        assertThat(MetricsConfig.setupMetrics("prometheus", openSearchClient, "photon"))
                 .satisfies(
                         c -> assertThat(c.getRegistry()).isNotNull(),
                         c -> assertThat(c.getPlugin()).isNotNull(),
@@ -26,7 +26,7 @@ class MetricsConfigTest {
     @ParameterizedTest
     @NullAndEmptySource
     void testNoInit(String metricsType) {
-        assertThat(MetricsConfig.setupMetrics(metricsType, openSearchClient))
+        assertThat(MetricsConfig.setupMetrics(metricsType, openSearchClient, "photon"))
                 .satisfies(
                         c -> assertThatExceptionOfType(IllegalStateException.class).isThrownBy(c::getRegistry),
                         c -> assertThatExceptionOfType(IllegalStateException.class).isThrownBy(c::getPlugin),
@@ -43,7 +43,7 @@ class MetricsConfigTest {
      */
     @Test
     void testHttpServerRequestsTimerExposesHistogramBuckets() {
-        MetricsConfig metricsConfig = MetricsConfig.setupMetrics("prometheus", openSearchClient);
+        MetricsConfig metricsConfig = MetricsConfig.setupMetrics("prometheus", openSearchClient, "photon");
         PrometheusMeterRegistry registry = metricsConfig.getRegistry();
 
         // Mirror the timer emitted by io.javalin.micrometer.MicrometerPlugin for each request.
@@ -64,7 +64,7 @@ class MetricsConfigTest {
      */
     @Test
     void testUnrelatedTimerDoesNotExposeHistogramBuckets() {
-        MetricsConfig metricsConfig = MetricsConfig.setupMetrics("prometheus", openSearchClient);
+        MetricsConfig metricsConfig = MetricsConfig.setupMetrics("prometheus", openSearchClient, "photon");
         PrometheusMeterRegistry registry = metricsConfig.getRegistry();
 
         registry.timer("some.unrelated.timer").record(Duration.ofMillis(5));

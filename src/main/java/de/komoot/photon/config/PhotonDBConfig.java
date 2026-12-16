@@ -1,6 +1,7 @@
 package de.komoot.photon.config;
 
 import com.beust.jcommander.Parameter;
+import de.komoot.photon.opensearch.PhotonIndex;
 import org.jspecify.annotations.NullMarked;
 
 import java.io.File;
@@ -36,12 +37,22 @@ public class PhotonDBConfig {
             """)
     private String cluster = "photon";
 
+    @Parameter(names = "-index-name", category = GROUP, placeholder = "NAME",
+            validateWith = IndexNameValidator.class, description = """
+            Name of the OpenSearch index to use for the Photon database
+            """)
+    private String indexName = PhotonIndex.NAME;
+
     public String getDataDirectory() {
         return this.dataDirectory;
     }
 
     public String getCluster() {
         return this.cluster;
+    }
+
+    public String getIndexName() {
+        return this.indexName;
     }
 
     public List<String> getTransportAddresses() {

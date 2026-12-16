@@ -15,12 +15,14 @@ public class Updater implements de.komoot.photon.Updater {
     private static final Logger LOGGER = LogManager.getLogger();
 
     private final OpenSearchClient client;
+    private final String indexName;
     private final BulkRequestPool requestPool;
     private BulkRequest.Builder bulkRequest = new BulkRequest.Builder();
     private int todoDocuments = 0;
 
-    public Updater(OpenSearchTransport transport) {
+    public Updater(OpenSearchTransport transport, String indexName) {
         this.client = new OpenSearchClient(transport);
+        this.indexName = indexName;
         this.requestPool = new BulkRequestPool(transport, 1);
     }
 
@@ -38,7 +40,7 @@ public class Updater implements de.komoot.photon.Updater {
             final String uid = PhotonDoc.makeUid(placeID, objectId++);
 
             bulkRequest.operations(op -> op
-                    .index(i -> i.index(PhotonIndex.NAME).id(uid).document(doc)));
+                    .index(i -> i.index(indexName).id(uid).document(doc)));
 
             if (++todoDocuments > 10000) {
                 updateDocuments();
@@ -60,7 +62,7 @@ public class Updater implements de.komoot.photon.Updater {
         while (exists(docId, objectId++)) {
             final String uid = PhotonDoc.makeUid(docId, objectId);
             bulkRequest.operations(op -> op
-                    .delete(d -> d.index(PhotonIndex.NAME).id(uid)));
+                    .delete(d -> d.index(indexName).id(uid)));
 
             if (++todoDocuments > 10000) {
                 updateDocuments();
@@ -70,7 +72,7 @@ public class Updater implements de.komoot.photon.Updater {
 
     private boolean exists(String docId, int objectId) {
         try {
-            return client.exists(e -> e.index(PhotonIndex.NAME).id(PhotonDoc.makeUid(docId, objectId))).value();
+            return client.exists(e -> e.index(indexName).id(PhotonDoc.makeUid(docId, objectId))).value();
         } catch (IOException e) {
             LOGGER.warn("IO error on exists operation", e);
         }
@@ -86,7 +88,7 @@ public class Updater implements de.komoot.photon.Updater {
         }
 
         try {
-            client.indices().refresh(r -> r.index(PhotonIndex.NAME));
+            client.indices().refresh(r -> r.index(indexName));
         } catch (IOException e) {
             LOGGER.warn("IO error on refresh.");
         }

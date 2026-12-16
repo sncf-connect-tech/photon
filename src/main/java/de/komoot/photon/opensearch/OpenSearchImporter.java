@@ -32,6 +32,7 @@ public class OpenSearchImporter implements Importer {
 
 
     private final OpenSearchClient client;
+    private final String indexName;
     @Nullable private String originalRefreshInterval = null;
 
     private final BulkRequestPool requestPool;
@@ -42,8 +43,9 @@ public class OpenSearchImporter implements Importer {
     private final DocumentCounter counter = new DocumentCounter();
     private boolean hasPrintedNoUpdates = false;
 
-    public OpenSearchImporter(OpenSearchTransport transport, int threads) {
+    public OpenSearchImporter(OpenSearchTransport transport, int threads, String indexName) {
         this.client = new OpenSearchClient(transport);
+        this.indexName = indexName;
         this.requestPool = new BulkRequestPool(transport, threads);
     }
 
@@ -70,10 +72,10 @@ public class OpenSearchImporter implements Importer {
                     LOGGER.warn("Documents have no place_id. Updates will not be possible.");
                     hasPrintedNoUpdates = true;
                 }
-                builder.operations(op -> op.create(i -> i.index(PhotonIndex.NAME).document(doc)));
+                builder.operations(op -> op.create(i -> i.index(indexName).document(doc)));
             } else {
                 final String uuid = PhotonDoc.makeUid(placeID, objectId++);
-                builder.operations(op -> op.create(i -> i.index(PhotonIndex.NAME).id(uuid).document(doc)));
+                builder.operations(op -> op.create(i -> i.index(indexName).id(uuid).document(doc)));
             }
             bytes += estimateSize(doc);
             // A single doc over MAX_BULK_BYTES still flushes on its own; an oversized request
@@ -111,7 +113,7 @@ public class OpenSearchImporter implements Importer {
 
         counter.finish();
         try {
-            client.indices().refresh(r -> r.index(PhotonIndex.NAME));
+            client.indices().refresh(r -> r.index(indexName));
         } catch (IOException e) {
             LOGGER.warn("Refresh of database failed", e);
         }
@@ -129,11 +131,11 @@ public class OpenSearchImporter implements Importer {
     private boolean setRefreshInterval(String interval) {
         try {
             client.indices().putSettings(s -> s
-                    .index(PhotonIndex.NAME)
+                    .index(indexName)
                     .settings(set -> set.refreshInterval(Time.of(t -> t.time(interval)))));
             return true;
         } catch (IOException | OpenSearchException e) {
-            LOGGER.warn("Could not set refresh_interval={} on index {}.", interval, PhotonIndex.NAME, e);
+            LOGGER.warn("Could not set refresh_interval={} on index {}.", interval, indexName, e);
         }
 
         return false;
@@ -142,8 +144,8 @@ public class OpenSearchImporter implements Importer {
     private String readRefreshInterval() {
         try {
             final var state = client.indices()
-                    .getSettings(g -> g.index(PhotonIndex.NAME))
-                    .get(PhotonIndex.NAME);
+                    .getSettings(g -> g.index(indexName))
+                    .get(indexName);
             if (state != null) {
                 var interval = findRefreshInterval(state.settings(), 4);
                 if (interval != null) {
@@ -151,7 +153,7 @@ public class OpenSearchImporter implements Importer {
                 }
             }
         } catch (IOException | OpenSearchException e) {
-            LOGGER.warn("Could not read refresh_interval from index {}.", PhotonIndex.NAME, e);
+            LOGGER.warn("Could not read refresh_interval from index {}.", indexName, e);
         }
 
         return OS_DEFAULT_REFRESH_INTERVAL;

@@ -50,9 +50,11 @@ public class Server {
     final PhotonDocSerializer photonDocSerializer = new PhotonDocSerializer();
 
     private final OpenSearchTransport transport;
+    private final String indexName;
     @Nullable private OpenSearchRunner runner = null;
 
     public Server(PhotonDBConfig config, boolean create) throws IOException {
+        indexName = config.getIndexName();
         final File dataDirectory = new File(config.getDataDirectory(), "photon_data");
         if (!create && config.getTransportAddresses().isEmpty()) {
             if (!dataDirectory.isDirectory()) {
@@ -125,7 +127,7 @@ public class Server {
 
     public void refreshIndexes() throws IOException {
         waitForReady();
-        getClient().indices().refresh(r -> r.index(PhotonIndex.NAME));
+        getClient().indices().refresh(r -> r.index(indexName));
     }
 
     public void mergeSegments() {
@@ -135,7 +137,7 @@ public class Server {
             try {
                 client.indices().forcemerge(m -> m
                         .waitForCompletion(false)
-                        .index(PhotonIndex.NAME));
+                        .index(indexName));
             } catch (RuntimeException e) {
                 // Work around a bug in opensearch-java where the response
                 // isn't unpacked properly.
@@ -178,15 +180,15 @@ public class Server {
     public void recreateIndex(DatabaseProperties dbProperties, List<String> normalizationFilters) throws IOException {
         // delete any existing data
         var client = getClient();
-        if (client.indices().exists(e -> e.index(PhotonIndex.NAME)).value()) {
-            client.indices().delete(d -> d.index(PhotonIndex.NAME));
+        if (client.indices().exists(e -> e.index(indexName)).value()) {
+            client.indices().delete(d -> d.index(indexName));
         }
 
         new IndexSettingBuilder()
                 .setShards(5)
-                .createIndex(client, PhotonIndex.NAME, normalizationFilters);
+                .createIndex(client, indexName, normalizationFilters);
 
-        new IndexMapping(dbProperties.getReverseOnly()).putMapping(client, PhotonIndex.NAME);
+        new IndexMapping(dbProperties.getReverseOnly()).putMapping(client, indexName);
         dbProperties.setSynonymFiltersAvailable(true);
 
         saveToDatabase(dbProperties);
@@ -213,7 +215,7 @@ public class Server {
             }
 
             try {
-                (new IndexSettingBuilder(synonyms)).updateIndex(getClient(), PhotonIndex.NAME);
+                (new IndexSettingBuilder(synonyms)).updateIndex(getClient(), indexName);
             } catch (OpenSearchException ex) {
                 closeClientQuietly();
                 throw new UsageException("Could not install synonyms: " + ex.getMessage());
@@ -234,14 +236,14 @@ public class Server {
 
     public void saveToDatabase(DatabaseProperties dbProperties) throws IOException {
         getClient().indices().putMapping(m -> m
-                .index(PhotonIndex.NAME)
+                .index(indexName)
                 .meta(PhotonIndex.META_DB_PROPERTIES, JsonData.of(dbProperties)));
     }
 
     public DatabaseProperties loadFromDatabase() throws IOException {
         var meta = getClient().indices()
-                .getMapping(m -> m.index(PhotonIndex.NAME))
-                .get(PhotonIndex.NAME)
+                .getMapping(m -> m.index(indexName))
+                .get(indexName)
                 .mappings()
                 .meta();
 
@@ -257,7 +259,7 @@ public class Server {
 
     public Importer createImporter(DatabaseProperties dbProperties, AnalyzerConfig analyzerConfig, int maxConcurrentRequests, boolean tuneRefresh) {
         photonDocSerializer.configure(dbProperties, analyzerConfig);
-        var importer = new OpenSearchImporter(transport, maxConcurrentRequests);
+        var importer = new OpenSearchImporter(transport, maxConcurrentRequests, indexName);
         if (tuneRefresh) {
             importer.disableRefresh();
         }
@@ -266,7 +268,7 @@ public class Server {
 
     public Updater createUpdater(DatabaseProperties dbProperties, AnalyzerConfig analyzerConfig) {
         photonDocSerializer.configure(dbProperties, analyzerConfig);
-        return new de.komoot.photon.opensearch.Updater(transport);
+        return new de.komoot.photon.opensearch.Updater(transport, indexName);
     }
 
     public SearchHandler<SimpleSearchRequest> createSearchHandler(ApiServerConfig config,
@@ -280,15 +282,19 @@ public class Server {
             LOGGER.info("Final norm rules: {}", rerankNormRules);
         }
         return new OpenSearchSearchHandler(getClient(), config.getQueryTimeout(), config.getDefaultLanguage(),
-                rerankNormRules, synonyms);
+                rerankNormRules, synonyms, indexName);
     }
 
     public SearchHandler<StructuredSearchRequest> createStructuredSearchHandler(int queryTimeoutSec) {
-        return new OpenSearchStructuredSearchHandler(getClient(), queryTimeoutSec);
+        return new OpenSearchStructuredSearchHandler(getClient(), queryTimeoutSec, indexName);
     }
 
     public SearchHandler<ReverseRequest> createReverseHandler(int queryTimeoutSec) {
-        return new OpenSearchReverseHandler(getClient(), queryTimeoutSec);
+        return new OpenSearchReverseHandler(getClient(), queryTimeoutSec, indexName);
+    }
+
+    public String getIndexName() {
+        return indexName;
     }
 
     public OpenSearchClient getClient() {
