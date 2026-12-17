@@ -1,6 +1,7 @@
 package de.komoot.photon.api;
 
 import de.komoot.photon.App;
+import de.komoot.photon.opensearch.PhotonIndex;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -53,7 +54,7 @@ class ApiMetricsTest extends ApiBaseTester {
         assertThat(metrics).contains("opensearch_cluster_health_status{");
 
         // Check for index tag on index metrics
-        assertThat(metrics).contains("index=\"photon\"");
+        assertThat(metrics).contains("index=\"" + PhotonIndex.NAME + "\"");
 
         // Check for JVM metrics
         assertThat(metrics).contains("jvm_memory");

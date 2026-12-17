@@ -33,6 +33,15 @@ OpenSearch nodes. It takes a comma-separated list of node addresses.
 photon uses to the 'photon' cluster by default. This can be changed with the
 **-cluster** parameter if necessary.
 
+The OpenSearch index name defaults to `photon`. Set the `PHOTON_INDEX_NAME`
+environment variable to use another index, for example:
+
+    export PHOTON_INDEX_NAME=photon-france
+
+Use the same value for import, serving and updates. Import replaces the
+configured index. Downloaded databases use the default index name; setting
+this variable does not rename an existing index.
+
 ## Running a photon server
 
 When you already have a database, either because you downloaded a database
